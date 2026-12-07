@@ -1,0 +1,8 @@
+@media(max-width:860px){.workspace{grid-template-columns:1fr}.kpis{grid-template-columns:1fr}}
+@media(max-width:520px){
+ body{padding:8px}.box{padding:14px}.nav{padding:12px}.map-card{height:300px}
+ .map-btn-bar{align-items:flex-start}.map-btn-group{flex-wrap:wrap}
+ .cards-out{grid-template-columns:1fr}.out-tile.span2{grid-column:span 1}
+ .tbl-head{align-items:flex-start;flex-direction:column}
+ .acre-summary{align-items:flex-start;flex-direction:column}
+}

@@ -1,0 +1,25 @@
+{
+  "notice": "QR lookup list only. Add product-specific formulations and verified label details before use.",
+  "pesticides": [
+    {
+      "id": 0,
+      "activeIngredient": "Chlorantraniliprole"
+    },
+    {
+      "id": 1,
+      "activeIngredient": "Fipronil"
+    },
+    {
+      "id": 2,
+      "activeIngredient": "Imidacloprid"
+    },
+    {
+      "id": 3,
+      "activeIngredient": "Spinetoram"
+    },
+    {
+      "id": 4,
+      "activeIngredient": "Spiromesifen"
+    }
+  ]
+}
