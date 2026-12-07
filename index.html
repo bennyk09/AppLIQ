@@ -2,101 +2,289 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="AppLIQ field measurement and QR console prototype.">
   <title>AppLIQ | Field & QR Console</title>
+  
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="./css/style.css">
-  <link rel="stylesheet" href="./css/responsive.css">
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  
+  <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/responsive.css">
   <script type="module" src="./js/app.js"></script>
 </head>
 <body>
-<main class="shell">
+<div class="shell">
   <header class="nav">
-    <div class="brand"><div class="logo">AI</div><div><h1>AppLIQ Field Console</h1><p>Satellite Field Boundary Measurement · QR Bottle Scanner</p></div></div>
-    <div id="ledPill" class="pill"><span class="dot"></span><span id="ledTxt">Alert Standby</span></div>
+    <div class="brand">
+      <div class="logo">AI</div>
+      <div>
+        <h1>AppLIQ Field Console</h1>
+        <p>Satellite Boundary · QR Scanner</p>
+      </div>
+    </div>
+    <div id="ledPill" class="pill">
+      <span class="dot"></span>
+      <span id="ledTxt">Standby</span>
+    </div>
   </header>
 
   <section class="kpis">
     <article class="kpi"><small>Total Evaluations</small><strong id="kTotal">0</strong></article>
     <article class="kpi"><small>Incompatible Flags</small><strong id="kAlert" class="danger-text">0</strong></article>
-    <article class="kpi"><small>Measured Field Area</small><strong id="kAcres" class="brand-text">0.00 ac</strong></article>
+    <article class="kpi"><small>Measured Area</small><strong id="kAcres" class="brand-text">0.00 ac</strong></article>
   </section>
 
-  <section class="workspace">
-    <section class="box">
-      <h2 class="box-title">1. Trace Field & Identify Chemical</h2>
-      <form id="aiForm">
-        <div class="field">
-          <label class="label-row" for="search-input"><span>Field Boundary (click map corners)</span><span id="ptCount" class="brand-text">0 points</span></label>
+  <!-- WORKSPACE (Map & Output) -->
+  <section class="workspace" id="workspace">
+    <div class="col-map" id="colMap">
+      <div class="box map-box">
+        <h2 class="box-title mobile-hide">1. Trace Field &amp; Identify Chemical</h2>
+        
+        <div class="map-wrapper">
           <div class="map-card">
-            <div class="map-controls"><div class="search-wrapper">
-              <input id="search-input" type="search" placeholder="Search city, address, landmark..." autocomplete="off">
+            <div id="map" data-lng="80.6480" data-lat="16.5062" data-zoom="15"></div>
+            
+            <div class="search-wrapper">
+              <input id="search-input" type="search" placeholder="Search location..." autocomplete="off">
               <button type="button" id="clear-btn" class="clear-search" aria-label="Clear search">×</button>
               <ul id="results-list" class="results-list"></ul>
-            </div></div>
-            <div id="map" data-lng="80.6480" data-lat="16.5062" data-zoom="15"></div>
-            <div class="map-btn-bar">
-              <div class="map-btn-group"><button type="button" class="map-pill-btn" id="style-toggle">Switch to Street Map</button></div>
-              <div class="map-btn-group"><button type="button" class="map-pill-btn" id="undo-point">Undo Point</button><button type="button" class="map-pill-btn danger" id="clear-field">Clear Field</button></div>
+            </div>
+            
+            <div class="map-controls">
+              <button type="button" class="map-pill-btn" id="style-toggle">Street Map</button>
+              <button type="button" class="map-pill-btn" id="undo-point">Undo</button>
+              <button type="button" class="map-pill-btn danger" id="clear-field">Clear</button>
             </div>
           </div>
-          <div class="acre-summary"><span id="areaHint">Tap at least 3 corners on the satellite map to calculate acreage</span><strong id="acreDisplay">0.00 ac</strong></div>
-          <input type="hidden" id="acres" value="0">
-        </div>
 
-        <div class="field"><label for="crop">Target Crop</label>
-          <select id="crop" required>
-            <option value="" selected disabled>Choose crop...</option>
-            <option value="0">Chilli</option><option value="1">Maize</option><option value="2">Rice</option><option value="3">Sugar Cane</option><option value="4">Wheat</option>
-          </select>
-        </div>
-
-        <div class="field"><label for="pest">Pesticide Active (scan QR or select)</label>
-          <div class="qr-box">
-            <div class="qr-btns"><label for="camInput" class="btn-qr">Snap / Capture QR</label><label for="fileInput" class="btn-qr secondary">Upload QR Image</label></div>
-            <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
-            <input type="file" id="fileInput" accept="image/*" hidden>
-            <p id="qrStatus" class="qr-status">Scan a bottle QR or choose a pesticide below.</p>
-            <p class="help-text">QR content should contain a pesticide name or ID 0–4 (or PEST:0 through PEST:4).</p>
+          <div class="acre-summary">
+            <span id="areaHint">Tap 3+ corners</span>
+            <strong id="acreDisplay">0.00 ac</strong>
           </div>
-          <select id="pest" required>
-            <option value="" selected disabled>Choose pesticide...</option>
-            <option value="0">Chlorantraniliprole</option><option value="1">Fipronil</option><option value="2">Imidacloprid</option><option value="3">Spinetoram</option><option value="4">Spiromesifen</option>
-          </select>
+          <input type="hidden" id="acres" value="0">
+          <span id="ptCount" hidden>0</span>
         </div>
-        <button type="submit" class="btn-run">Calculate Mixing & Compatibility</button>
-      </form>
-    </section>
 
-    <section class="box">
-      <h2 class="box-title">2. Prototype Model Output</h2>
-      <div id="emptyMsg" class="empty-state"><strong>Awaiting Field Boundary & Inputs</strong><span>Trace at least three field corners, select a crop and pesticide, then calculate the prototype result.</span></div>
-      <div id="outPanel" hidden>
-        <div id="verdictBox" class="verdict ok"><span id="verdictTxt">Compatible prototype pair</span><span id="verdictPct">--</span></div>
-        <div class="meter"><div class="meter-head"><span>Prototype rule score (not ML confidence)</span><span id="mPct">0%</span></div><div class="track"><div id="mFill" class="fill"></div></div></div>
-        <div class="cards-out">
-          <div class="out-tile span2"><span>Calculated Concentrate (prototype value)</span><strong id="oConc">-- ml</strong></div>
-          <div class="out-tile"><span>Calculated Water</span><strong id="oWater">-- L</strong></div>
-          <div class="out-tile"><span>15 L Knapsack Tanks</span><strong id="oTanks">--</strong></div>
-        </div>
-        <p class="latency" id="oLat">Calculation time: -- ms</p>
+        <form id="aiForm" class="mobile-sheet">
+          <div class="sheet-handle mobile-only" onclick="toggleSheet('form', false)"></div>
+          <h2 class="sheet-title mobile-only">Field Details</h2>
+          
+          <div class="field">
+            <label for="crop">Target Crop</label>
+            <select id="crop" required>
+              <option value="" selected disabled>Choose crop...</option>
+              <option value="0">Chilli</option><option value="1">Maize</option><option value="2">Rice</option><option value="3">Sugar Cane</option><option value="4">Wheat</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="pest">Pesticide Active</label>
+            <div class="qr-box">
+              <div class="qr-btns">
+                <label for="camInput" class="btn-qr">📷 Scan QR</label>
+                <label for="fileInput" class="btn-qr secondary">🖼️ Upload</label>
+              </div>
+              <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
+              <input type="file" id="fileInput" accept="image/*" hidden>
+              <p id="qrStatus" class="qr-status">Scan a bottle QR or choose below.</p>
+            </div>
+            <select id="pest" required>
+              <option value="" selected disabled>Choose pesticide...</option>
+              <option value="0">Chlorantraniliprole</option><option value="1">Fipronil</option><option value="2">Imidacloprid</option><option value="3">Spinetoram</option><option value="4">Spiromesifen</option>
+            </select>
+          </div>
+          
+          <button type="submit" class="btn-run">Calculate Mixing &amp; Compatibility</button>
+        </form>
       </div>
-      <p class="safety-note"><strong>Safety notice:</strong> This is a software prototype. Its example rates are not verified application instructions. Always follow the exact registered product label and local agricultural guidance. Do not apply based on this prototype output.</p>
-    </section>
+    </div>
+
+    <div class="col-output" id="colOutput">
+      <div class="box output-box">
+        <h2 class="box-title mobile-hide">2. Prototype Model Output</h2>
+        <div class="sheet-handle mobile-only" onclick="toggleSheet('output', false)"></div>
+        
+        <div id="emptyMsg" class="empty-state">
+          <strong>Awaiting Inputs</strong>
+          <span>Trace a field boundary, select crop and pesticide, then calculate.</span>
+        </div>
+        
+        <div id="outPanel" hidden>
+          <div id="verdictBox" class="verdict ok">
+            <span id="verdictTxt">Compatible</span>
+            <span id="verdictPct">--</span>
+          </div>
+          
+          <div class="meter">
+            <div class="meter-head"><span>Rule score</span><span id="mPct">0%</span></div>
+            <div class="track"><div id="mFill" class="fill"></div></div>
+          </div>
+          
+          <div class="cards-out">
+            <div class="out-tile span2"><span>Concentrate</span><strong id="oConc">-- ml</strong></div>
+            <div class="out-tile"><span>Water</span><strong id="oWater">-- L</strong></div>
+            <div class="out-tile"><span>Tanks (15L)</span><strong id="oTanks">--</strong></div>
+          </div>
+          <p class="latency" id="oLat">Time: -- ms</p>
+        </div>
+        
+        <p class="safety-note"><strong>Safety notice:</strong> Prototype only. Follow product labels and local agricultural guidance.</p>
+      </div>
+    </div>
   </section>
 
-  <section class="box history-box">
-    <div class="tbl-head"><h2 class="box-title">3. Recent Evaluation Log</h2><button type="button" class="btn-clear" id="clear-logs">Clear Log & Reset Counters</button></div>
-    <div class="tbl-scroll"><table>
-      <thead><tr><th>Time</th><th>Crop</th><th>Pesticide</th><th>Field (ac)</th><th>Rule score</th><th>Conc. (ml)</th><th>Water (L)</th><th>Result</th></tr></thead>
-      <tbody id="logBody"><tr><td colspan="8" class="muted-cell">No evaluations recorded yet.</td></tr></tbody>
-    </table></div>
+  <!-- HISTORY LOG -->
+  <section class="box history-box" id="historyBox">
+    <div class="tbl-head">
+      <h2 class="box-title">3. Recent Evaluation Log</h2>
+      <button type="button" class="btn-clear" id="clear-logs">Clear Log</button>
+    </div>
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Crop</th><th>Pesticide</th><th>Field (ac)</th><th>Rule score</th><th>Conc. (ml)</th><th>Water (L)</th><th>Result</th></tr>
+        </thead>
+        <tbody id="logBody">
+          <tr><td colspan="8" class="muted-cell">No evaluations recorded yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
-  <footer class="footer">AppLIQ · Static prototype · Verify all agronomic data before real-world use</footer>
-</main>
+
+  <!-- HARDWARE DASHBOARD -->
+  <section class="view box" id="view-hardware">
+    <div class="hardware-header">
+      <h2 class="box-title" style="margin:0;">4. ESP8266 Live Telemetry</h2>
+      <span class="badge b-ok" id="firebaseStatus">Connecting...</span>
+    </div>
+    
+    <div class="hardware-grid">
+      <div class="sensor-card">
+        <span class="sensor-label">Temperature</span>
+        <strong id="hwTemp">-- °C</strong>
+      </div>
+      <div class="sensor-card">
+        <span class="sensor-label">Humidity</span>
+        <strong id="hwHum">-- %</strong>
+      </div>
+      <div class="sensor-card">
+        <span class="sensor-label">Flow Rate</span>
+        <strong id="hwFlow">-- L/min</strong>
+      </div>
+      <div class="sensor-card">
+        <span class="sensor-label">Total Volume</span>
+        <strong id="hwVol">-- L</strong>
+      </div>
+      <div class="sensor-card">
+        <span class="sensor-label">Tilt Status</span>
+        <strong id="hwTilt" class="status-neutral">--</strong>
+      </div>
+      <div class="sensor-card">
+        <span class="sensor-label">Relay State</span>
+        <strong id="hwRelay" class="status-neutral">--</strong>
+      </div>
+    </div>
+  </section>
+  
+  <footer class="footer mobile-hide">AppLIQ · Static prototype · Verify all agronomic data before real-world use</footer>
+</div>
+
+<!-- MOBILE ONLY UI ELEMENTS -->
+<button class="fab-btn mobile-only" onclick="toggleSheet('form', true)">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+  Inputs
+</button>
+
+<nav class="bottom-nav mobile-only">
+  <button class="nav-tab active" id="tab-map" onclick="switchTab('map')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+    Map
+  </button>
+  <button class="nav-tab" id="tab-hardware" onclick="switchTab('hardware')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>
+    Hardware
+  </button>
+  <button class="nav-tab" id="tab-logs" onclick="switchTab('logs')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+    Logs
+  </button>
+</nav>
+
+<div class="sheet-overlay mobile-only" id="sheetOverlay" onclick="toggleSheet('form', false)"></div>
+
 <canvas id="qrCanvas" hidden></canvas>
+
+<script>
+  function toggleSheet(type, open) {
+    if (window.innerWidth > 860) return;
+
+    const form = document.getElementById('aiForm');
+    const output = document.getElementById('colOutput');
+    const overlay = document.getElementById('sheetOverlay');
+
+    if (type === 'form') {
+      if (open) {
+        form.classList.add('open');
+        overlay.classList.add('show');
+        output.classList.remove('open'); 
+      } else {
+        form.classList.remove('open');
+        overlay.classList.remove('show');
+      }
+    } else if (type === 'output') {
+      if (!open) {
+        output.classList.remove('open');
+        overlay.classList.remove('show');
+      }
+    }
+  }
+
+  function switchTab(tabId) {
+    if (window.innerWidth > 860) return;
+
+    document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+    const activeTab = document.getElementById(`tab-${tabId}`);
+    if (activeTab) activeTab.classList.add('active');
+
+    document.body.classList.remove('show-logs', 'show-hardware');
+
+    if (tabId === 'logs') {
+      document.body.classList.add('show-logs');
+      toggleSheet('form', false);
+      toggleSheet('output', false);
+    } else if (tabId === 'hardware') {
+      document.body.classList.add('show-hardware');
+      toggleSheet('form', false);
+      toggleSheet('output', false);
+    } else {
+      setTimeout(() => {
+        if (window.map) window.map.resize();
+        window.dispatchEvent(new Event('resize'));
+      }, 100);
+    }
+  }
+
+  const observer = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
+      if (mutation.target.id === 'outPanel' && !mutation.target.hasAttribute('hidden')) {
+        if (window.innerWidth <= 860) {
+          document.getElementById('colOutput').classList.add('open');
+          document.getElementById('sheetOverlay').classList.add('show');
+          toggleSheet('form', false);
+        }
+      }
+    });
+  });
+  
+  document.addEventListener('DOMContentLoaded', () => {
+    const outPanel = document.getElementById('outPanel');
+    if (outPanel) observer.observe(outPanel, { attributes: true });
+  });
+</script>
 </body>
 </html>

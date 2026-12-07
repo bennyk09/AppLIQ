@@ -1,4 +1,21 @@
 import { MAX_LOGS } from "./config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyDy3LDw6Aoi_YTQfumJhCfDXj95HzmjrkY",
+  authDomain: "appliq-daeb1.firebaseapp.com",
+  projectId: "appliq-daeb1",
+  storageBucket: "appliq-daeb1.firebasestorage.app",
+  messagingSenderId: "935050677202",
+  appId: "1:935050677202:web:02165aaee8c2e6e5a1960b",
+  measurementId: "G-92LVPK7D7H"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
 
 let records = [];
 let total = 0;
@@ -8,6 +25,8 @@ let alertTimer = null;
 function setAlert(active) {
   const pill = document.getElementById("ledPill");
   const text = document.getElementById("ledTxt");
+  if (!pill || !text) return;
+
   if (alertTimer) window.clearTimeout(alertTimer);
   if (active) {
     pill.className = "pill alert";
@@ -25,9 +44,14 @@ function formatRange(min, max) {
 }
 
 function renderLogs() {
-  document.getElementById("kTotal").textContent = String(total);
-  document.getElementById("kAlert").textContent = String(incompatible);
+  const kTotal = document.getElementById("kTotal");
+  const kAlert = document.getElementById("kAlert");
+  if (kTotal) kTotal.textContent = String(total);
+  if (kAlert) kAlert.textContent = String(incompatible);
+
   const body = document.getElementById("logBody");
+  if (!body) return;
+
   body.replaceChildren();
   if (!records.length) {
     const row = document.createElement("tr");
@@ -50,9 +74,15 @@ function renderLogs() {
 }
 
 export function initDashboard() {
-  document.getElementById("clear-logs").addEventListener("click", () => {
-    records = []; total = 0; incompatible = 0; setAlert(false); renderLogs();
-  });
+  const clearBtn = document.getElementById("clear-logs");
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      records = []; total = 0; incompatible = 0; setAlert(false); renderLogs();
+    });
+  }
+
+  // Initialize Firebase Live Telemetry
+  initFirebaseTelemetry();
 }
 
 export function showPrediction({ crop, pesticide, acres, result, elapsedMs }) {
@@ -85,4 +115,64 @@ export function showPrediction({ crop, pesticide, acres, result, elapsedMs }) {
   });
   if (records.length > MAX_LOGS) records.pop();
   renderLogs();
+}
+
+// =====================================================
+// FIREBASE LIVE TELEMETRY LISTENER
+// =====================================================
+function initFirebaseTelemetry() {
+  const statusBadge = document.getElementById("firebaseStatus");
+  if (!statusBadge) return;
+
+  // Listen for changes to the /telemetry node in the database
+  const telemetryRef = ref(db, 'telemetry');
+  
+  onValue(telemetryRef, (snapshot) => {
+    const data = snapshot.val();
+    
+    if (!data) {
+      statusBadge.textContent = "Waiting for data...";
+      statusBadge.className = "badge b-no";
+      return;
+    }
+
+    statusBadge.textContent = "Live Connected";
+    statusBadge.className = "badge b-ok";
+
+    // Update DOM Elements safely
+    const hwTemp = document.getElementById("hwTemp");
+    const hwHum = document.getElementById("hwHum");
+    const hwFlow = document.getElementById("hwFlow");
+    const hwVol = document.getElementById("hwVol");
+    const hwTilt = document.getElementById("hwTilt");
+    const hwRelay = document.getElementById("hwRelay");
+
+    // Format and display the values
+    if (hwTemp && data.temp !== undefined) {
+      hwTemp.textContent = `${data.temp.toFixed(1)} °C`;
+    }
+    if (hwHum && data.hum !== undefined) {
+      hwHum.textContent = `${data.hum.toFixed(1)} %`;
+    }
+    if (hwFlow && data.flow !== undefined) {
+      hwFlow.textContent = `${data.flow.toFixed(3)} L/min`;
+    }
+    if (hwVol && data.vol !== undefined) {
+      hwVol.textContent = `${data.vol.toFixed(3)} L`;
+    }
+
+    if (hwTilt && data.tilt) {
+      hwTilt.textContent = data.tilt;
+      hwTilt.className = data.tilt === "NORMAL" ? "status-ok" : "status-error";
+    }
+
+    if (hwRelay && data.relay) {
+      hwRelay.textContent = data.relay;
+      hwRelay.className = data.relay === "ON" ? "status-ok" : "status-neutral";
+    }
+  }, (error) => {
+    console.error("Firebase read error:", error);
+    statusBadge.textContent = "Connection Error";
+    statusBadge.className = "badge b-no";
+  });
 }
