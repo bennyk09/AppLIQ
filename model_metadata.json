@@ -1,0 +1,29 @@
+{
+  "feature_columns": [
+    "field_area_acres",
+    "crop_name_Chilli",
+    "crop_name_Maize",
+    "crop_name_Rice",
+    "crop_name_Sugar Cane",
+    "crop_name_Wheat",
+    "pesticide_name_Chlorantraniliprole",
+    "pesticide_name_Fipronil",
+    "pesticide_name_Imidacloprid",
+    "pesticide_name_Spinetoram",
+    "pesticide_name_Spiromesifen"
+  ],
+  "crops": [
+    "Chilli",
+    "Maize",
+    "Rice",
+    "Sugar Cane",
+    "Wheat"
+  ],
+  "pesticides": [
+    "Chlorantraniliprole",
+    "Fipronil",
+    "Imidacloprid",
+    "Spinetoram",
+    "Spiromesifen"
+  ]
+}
