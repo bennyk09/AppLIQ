@@ -161,6 +161,21 @@
       <span class="badge b-ok" id="firebaseStatus">Connecting...</span>
     </div>
     
+    <!-- Live Volume Progress & Reset Button -->
+    <div class="live-progress-box">
+      <div class="progress-header">
+        <span>LIVE VOLUME APPLIED</span>
+        <strong id="hwProgressTxt">0.000 / 0.0 L</strong>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="hwProgressBar" style="width: 0%;"></div>
+      </div>
+      <!-- NEW RESET BUTTON -->
+      <button type="button" class="btn-reset-flow" id="resetFlowBtn">
+        🔄 Reset Flow Volume
+      </button>
+    </div>
+
     <div class="hardware-grid">
       <div class="sensor-card">
         <span class="sensor-label">Temperature</span>
@@ -175,7 +190,7 @@
         <strong id="hwFlow">-- L/min</strong>
       </div>
       <div class="sensor-card">
-        <span class="sensor-label">Total Volume</span>
+        <span class="sensor-label">Total Volume Used</span>
         <strong id="hwVol">-- L</strong>
       </div>
       <div class="sensor-card">
@@ -188,21 +203,20 @@
       </div>
     </div>
 
-    <!-- NEW: TARGET MIX RECEIVED -->
     <div class="target-mix-section">
       <h3 class="target-title">📡 Target Mix Received by Hardware</h3>
       <div class="target-grid">
         <div class="target-card">
-          <span class="sensor-label">Target Concentrate</span>
+          <span class="sensor-label">Concentrate</span>
           <strong id="hwTargetConc">-- ml</strong>
         </div>
         <div class="target-card">
-          <span class="sensor-label">Target Water</span>
+          <span class="sensor-label">Diluent (Water)</span>
           <strong id="hwTargetWater">-- L</strong>
         </div>
         <div class="target-card">
-          <span class="sensor-label">Target Tanks</span>
-          <strong id="hwTargetTanks">--</strong>
+          <span class="sensor-label">Total Mixture</span>
+          <strong id="hwTargetTotal">-- L</strong>
         </div>
       </div>
     </div>

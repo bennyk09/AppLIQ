@@ -2,7 +2,6 @@ import { MAX_LOGS } from "./config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
 import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 
-// Your web app's Firebase configuration
 const firebaseConfig = {
   apiKey: "AIzaSyDy3LDw6Aoi_YTQfumJhCfDXj95HzmjrkY",
   authDomain: "appliq-daeb1.firebaseapp.com",
@@ -13,7 +12,6 @@ const firebaseConfig = {
   measurementId: "G-92LVPK7D7H"
 };
 
-// Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
@@ -22,11 +20,13 @@ let total = 0;
 let incompatible = 0;
 let alertTimer = null;
 
+let latestVolUsed = 0;
+let latestTotalTarget = 0;
+
 function setAlert(active) {
   const pill = document.getElementById("ledPill");
   const text = document.getElementById("ledTxt");
   if (!pill || !text) return;
-
   if (alertTimer) window.clearTimeout(alertTimer);
   if (active) {
     pill.className = "pill alert";
@@ -80,6 +80,40 @@ export function initDashboard() {
       records = []; total = 0; incompatible = 0; setAlert(false); renderLogs();
     });
   }
+
+  // Initialize Reset Button
+  const resetBtn = document.getElementById("resetFlowBtn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", async () => {
+      const confirmReset = confirm("Are you sure you want to reset the flow volume to 0.000 L?");
+      if (!confirmReset) return;
+
+      resetBtn.disabled = true;
+      resetBtn.textContent = "Sending Reset...";
+      
+      try {
+        // Send reset command with current timestamp to Firebase
+        await set(ref(db, 'commands/reset_flow'), Date.now());
+        
+        // Optimistic UI update
+        latestVolUsed = 0;
+        updateProgressUI();
+        document.getElementById("hwVol").textContent = "0.000 L";
+        
+        resetBtn.textContent = "✅ Reset Successful";
+        setTimeout(() => {
+          resetBtn.textContent = "🔄 Reset Flow Volume";
+          resetBtn.disabled = false;
+        }, 2000);
+      } catch (err) {
+        console.error("Reset failed:", err);
+        alert("Failed to send reset command. Check internet connection.");
+        resetBtn.textContent = "🔄 Reset Flow Volume";
+        resetBtn.disabled = false;
+      }
+    });
+  }
+
   initFirebaseTelemetry();
 }
 
@@ -114,12 +148,15 @@ export function showPrediction({ crop, pesticide, acres, result, elapsedMs }) {
   if (records.length > MAX_LOGS) records.pop();
   renderLogs();
 
-  // --- NEW: PUSH CALCULATED DATA TO FIREBASE FOR HARDWARE ---
+  // --- PUSH CALCULATED DATA TO FIREBASE ---
   if (result.compatible) {
+    const totalLiters = result.waterLitres + (result.concentrateMin / 1000);
+    
     const targetRef = ref(db, 'target_mix');
     set(targetRef, {
       concentrate: parseFloat(result.concentrateMin.toFixed(1)),
       water: parseFloat(result.waterLitres.toFixed(1)),
+      total: parseFloat(totalLiters.toFixed(3)),
       tanks: result.tanks,
       timestamp: Date.now()
     }).then(() => {
@@ -137,11 +174,8 @@ function initFirebaseTelemetry() {
   const statusBadge = document.getElementById("firebaseStatus");
   if (!statusBadge) return;
 
-  // 1. Listen to live hardware telemetry
-  const telemetryRef = ref(db, 'telemetry');
-  onValue(telemetryRef, (snapshot) => {
+  onValue(ref(db, 'telemetry'), (snapshot) => {
     const data = snapshot.val();
-    
     if (!data) {
       statusBadge.textContent = "Waiting for data...";
       statusBadge.className = "badge b-no";
@@ -151,45 +185,58 @@ function initFirebaseTelemetry() {
     statusBadge.textContent = "Live Connected";
     statusBadge.className = "badge b-ok";
 
-    const hwTemp = document.getElementById("hwTemp");
-    const hwHum = document.getElementById("hwHum");
-    const hwFlow = document.getElementById("hwFlow");
-    const hwVol = document.getElementById("hwVol");
+    if (data.temp !== undefined) document.getElementById("hwTemp").textContent = `${data.temp.toFixed(1)} °C`;
+    if (data.hum !== undefined) document.getElementById("hwHum").textContent = `${data.hum.toFixed(1)} %`;
+    if (data.flow !== undefined) document.getElementById("hwFlow").textContent = `${data.flow.toFixed(3)} L/min`;
+    if (data.vol !== undefined) {
+      document.getElementById("hwVol").textContent = `${data.vol.toFixed(3)} L`;
+      latestVolUsed = data.vol;
+      updateProgressUI();
+    }
+
     const hwTilt = document.getElementById("hwTilt");
-    const hwRelay = document.getElementById("hwRelay");
-
-    if (hwTemp && data.temp !== undefined) hwTemp.textContent = `${data.temp.toFixed(1)} °C`;
-    if (hwHum && data.hum !== undefined) hwHum.textContent = `${data.hum.toFixed(1)} %`;
-    if (hwFlow && data.flow !== undefined) hwFlow.textContent = `${data.flow.toFixed(3)} L/min`;
-    if (hwVol && data.vol !== undefined) hwVol.textContent = `${data.vol.toFixed(3)} L`;
-
     if (hwTilt && data.tilt) {
       hwTilt.textContent = data.tilt;
       hwTilt.className = data.tilt === "NORMAL" ? "status-ok" : "status-error";
     }
 
+    const hwRelay = document.getElementById("hwRelay");
     if (hwRelay && data.relay) {
       hwRelay.textContent = data.relay;
       hwRelay.className = data.relay === "ON" ? "status-ok" : "status-neutral";
     }
-  }, (error) => {
-    console.error("Firebase read error:", error);
-    statusBadge.textContent = "Connection Error";
-    statusBadge.className = "badge b-no";
   });
 
-  // 2. Listen to what the hardware acknowledged receiving
-  const targetRef = ref(db, 'target_mix');
-  onValue(targetRef, (snapshot) => {
+  onValue(ref(db, 'target_mix'), (snapshot) => {
     const data = snapshot.val();
     if (data) {
-      const hwTargetConc = document.getElementById("hwTargetConc");
-      const hwTargetWater = document.getElementById("hwTargetWater");
-      const hwTargetTanks = document.getElementById("hwTargetTanks");
-
-      if (hwTargetConc) hwTargetConc.textContent = `${data.concentrate} ml`;
-      if (hwTargetWater) hwTargetWater.textContent = `${data.water} L`;
-      if (hwTargetTanks) hwTargetTanks.textContent = `${data.tanks} tanks`;
+      if (data.concentrate !== undefined) document.getElementById("hwTargetConc").textContent = `${data.concentrate} ml`;
+      if (data.water !== undefined) document.getElementById("hwTargetWater").textContent = `${data.water} L`;
+      if (data.total !== undefined) {
+        document.getElementById("hwTargetTotal").textContent = `${data.total} L`;
+        latestTotalTarget = data.total;
+        updateProgressUI();
+      }
     }
   });
+}
+
+function updateProgressUI() {
+  const txt = document.getElementById("hwProgressTxt");
+  const bar = document.getElementById("hwProgressBar");
+  if (!txt || !bar) return;
+
+  txt.textContent = `${latestVolUsed.toFixed(3)} / ${latestTargetTotal().toFixed(1)} L`;
+  
+  if (latestTotalTarget > 0) {
+    let pct = (latestVolUsed / latestTotalTarget) * 100;
+    pct = Math.min(100, Math.max(0, pct));
+    bar.style.width = `${pct}%`;
+  } else {
+    bar.style.width = "0%";
+  }
+}
+
+function latestTargetTotal() {
+  return latestTotalTarget;
 }
