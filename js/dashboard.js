@@ -1,6 +1,6 @@
 import { MAX_LOGS } from "./config.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
@@ -80,8 +80,6 @@ export function initDashboard() {
       records = []; total = 0; incompatible = 0; setAlert(false); renderLogs();
     });
   }
-
-  // Initialize Firebase Live Telemetry
   initFirebaseTelemetry();
 }
 
@@ -115,6 +113,21 @@ export function showPrediction({ crop, pesticide, acres, result, elapsedMs }) {
   });
   if (records.length > MAX_LOGS) records.pop();
   renderLogs();
+
+  // --- NEW: PUSH CALCULATED DATA TO FIREBASE FOR HARDWARE ---
+  if (result.compatible) {
+    const targetRef = ref(db, 'target_mix');
+    set(targetRef, {
+      concentrate: parseFloat(result.concentrateMin.toFixed(1)),
+      water: parseFloat(result.waterLitres.toFixed(1)),
+      tanks: result.tanks,
+      timestamp: Date.now()
+    }).then(() => {
+      console.log("Target mix sent to hardware.");
+    }).catch(err => {
+      console.error("Error sending target mix:", err);
+    });
+  }
 }
 
 // =====================================================
@@ -124,9 +137,8 @@ function initFirebaseTelemetry() {
   const statusBadge = document.getElementById("firebaseStatus");
   if (!statusBadge) return;
 
-  // Listen for changes to the /telemetry node in the database
+  // 1. Listen to live hardware telemetry
   const telemetryRef = ref(db, 'telemetry');
-  
   onValue(telemetryRef, (snapshot) => {
     const data = snapshot.val();
     
@@ -139,7 +151,6 @@ function initFirebaseTelemetry() {
     statusBadge.textContent = "Live Connected";
     statusBadge.className = "badge b-ok";
 
-    // Update DOM Elements safely
     const hwTemp = document.getElementById("hwTemp");
     const hwHum = document.getElementById("hwHum");
     const hwFlow = document.getElementById("hwFlow");
@@ -147,19 +158,10 @@ function initFirebaseTelemetry() {
     const hwTilt = document.getElementById("hwTilt");
     const hwRelay = document.getElementById("hwRelay");
 
-    // Format and display the values
-    if (hwTemp && data.temp !== undefined) {
-      hwTemp.textContent = `${data.temp.toFixed(1)} °C`;
-    }
-    if (hwHum && data.hum !== undefined) {
-      hwHum.textContent = `${data.hum.toFixed(1)} %`;
-    }
-    if (hwFlow && data.flow !== undefined) {
-      hwFlow.textContent = `${data.flow.toFixed(3)} L/min`;
-    }
-    if (hwVol && data.vol !== undefined) {
-      hwVol.textContent = `${data.vol.toFixed(3)} L`;
-    }
+    if (hwTemp && data.temp !== undefined) hwTemp.textContent = `${data.temp.toFixed(1)} °C`;
+    if (hwHum && data.hum !== undefined) hwHum.textContent = `${data.hum.toFixed(1)} %`;
+    if (hwFlow && data.flow !== undefined) hwFlow.textContent = `${data.flow.toFixed(3)} L/min`;
+    if (hwVol && data.vol !== undefined) hwVol.textContent = `${data.vol.toFixed(3)} L`;
 
     if (hwTilt && data.tilt) {
       hwTilt.textContent = data.tilt;
@@ -174,5 +176,20 @@ function initFirebaseTelemetry() {
     console.error("Firebase read error:", error);
     statusBadge.textContent = "Connection Error";
     statusBadge.className = "badge b-no";
+  });
+
+  // 2. Listen to what the hardware acknowledged receiving
+  const targetRef = ref(db, 'target_mix');
+  onValue(targetRef, (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      const hwTargetConc = document.getElementById("hwTargetConc");
+      const hwTargetWater = document.getElementById("hwTargetWater");
+      const hwTargetTanks = document.getElementById("hwTargetTanks");
+
+      if (hwTargetConc) hwTargetConc.textContent = `${data.concentrate} ml`;
+      if (hwTargetWater) hwTargetWater.textContent = `${data.water} L`;
+      if (hwTargetTanks) hwTargetTanks.textContent = `${data.tanks} tanks`;
+    }
   });
 }
